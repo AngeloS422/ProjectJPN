@@ -30,9 +30,9 @@ main>*{animation:in .35s ease both}@keyframes in{from{opacity:0;transform:transl
 .don{width:130px;height:130px;border-radius:50%;flex:none;mask:radial-gradient(circle,#0000 52%,#000 53%)}.fl{display:flex;gap:14px;align-items:center}.fl>div:last-child{flex:1;font-size:13px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .c{position:relative}.ponto{position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;background:#ff3b30;border:2px solid #fff}
 .lt{border-left:4px solid #ffb86b}.lt>.r b:first-child{color:#ffb86b;font-size:18px}
-#vt{position:fixed;left:8px;top:calc(12px + env(safe-area-inset-top));z-index:3;width:36px;margin:0;padding:4px;font-size:22px;line-height:1}#vt:not([hidden])+header{padding-left:54px}
+#voltar{position:fixed;left:8px;top:calc(12px + env(safe-area-inset-top));z-index:3;width:36px;margin:0;padding:4px;font-size:22px;line-height:1}#voltar:not([hidden])+header{padding-left:54px}
 #sy{width:auto;margin:0 14px;padding:4px 10px;font-size:12px}
-</style><button id="vt" onclick="history.back()" aria-label="Voltar" hidden>‹</button><header id="hd">REVSTASH</header><button id="be" onclick="alternar()">&gt;_ Backend</button><button id="sy" onclick="dados()" hidden></button><main id="m"></main>
+</style><button id="voltar" onclick="history.back()" aria-label="Voltar" hidden>‹</button><header id="hd">REVSTASH</header><button id="be" onclick="alternar()">&gt;_ Backend</button><button id="sy" onclick="dados()" hidden></button><main id="m"></main>
 <nav><button id="n4" onclick="resumo()"><i>◔</i>Dashboard</button><button id="n1" onclick="lotes()"><i>⚒</i>Leilões</button><button id="n0" onclick="home()"><i>▦</i>Stock</button><button id="n2" onclick="order()"><i>＋</i>Encomenda</button><button id="n3" onclick="dados()"><i>⇅</i>Dados</button></nav>
 <script>
 let D={taxaDep:.045,produtos:{},lotes:[]};
@@ -85,8 +85,10 @@ function add(){let id=Math.max(1000,...D.lotes.map(l=>l.id)),n=1;for(const x of 
 function imp(el){el.files[0].text().then(t=>{const d=JSON.parse(t);if(!d.lotes||!d.produtos)throw 0;if(D.lotes.length&&!confirm('Substituir os dados atuais?'))return;D=d;save();home()}).catch(()=>alert('Ficheiro inválido'))}
 function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)]));a.download='revstash-dados.json';a.click()}
 const hoje=()=>new Date().toLocaleDateString('sv-SE');
-function vender(id){const l=D.lotes.find(l=>l.id==id),p=D.produtos[l.sku];tab(0,'Registar venda');$('m').innerHTML=`<div class="box"><h2>${esc(p.nome)}</h2><label>Quantidade<input id="vq" type="number" value="1"></label><label>Valor total recebido (€)<input id="vt" type="number" inputmode="decimal" value="${(l.venda/l.qtd).toFixed(2)}"></label><label>Data<input id="vd" type="date" value="${hoje()}"></label></div><button onclick="gravar(${id})">Guardar venda</button><button class="sec" onclick="open_('${l.sku}')">Cancelar</button>`}
-function gravar(id){const l=D.lotes.find(l=>l.id==id),q=+$('vq').value,total=+$('vt').value,data=$('vd').value;if(!Number.isInteger(q)||q<1||q>l.qtd-l.vend||!(total>0)||!data)return alert('Verifique a quantidade, o valor e a data.');(D.vendas=D.vendas||[]).push({id,q,total,data});l.vend+=q;save();open_(l.sku)}
+const precoUn=l=>{if(l.venda>0)return l.venda/l.qtd;const x=D.lotes.filter(a=>a.sku==l.sku&&a.venda>0);return x.length?x.reduce((a,b)=>a+b.venda,0)/x.reduce((a,b)=>a+b.qtd,0):0};
+const num=v=>+String(v).trim().replace(',','.');
+function vender(id){const l=D.lotes.find(l=>l.id==id),p=D.produtos[l.sku];tab(0,'Registar venda');$('m').innerHTML=`<div class="box"><h2>${esc(p.nome)}</h2><small>${l.qtd-l.vend} un. disponíveis, preço por unidade: ${eur(precoUn(l))}</small><label>Quantidade<input id="vq" type="number" inputmode="numeric" value="1" oninput="$('vt').value=(this.value*${precoUn(l)}).toFixed(2)"></label><label>Valor total recebido (€)<input id="vt" type="text" inputmode="decimal" value="${precoUn(l)?precoUn(l).toFixed(2):''}"></label><label>Data<input id="vd" type="date" value="${hoje()}"></label></div><button onclick="gravar(${id})">Guardar venda</button><button class="sec" onclick="open_('${l.sku}')">Cancelar</button>`}
+function gravar(id){const l=D.lotes.find(l=>l.id==id),q=+$('vq').value,total=num($('vt').value),data=$('vd').value;if(!Number.isInteger(q)||q<1||q>l.qtd-l.vend||!(total>0)||!data)return alert('Verifique a quantidade, o valor e a data.');(D.vendas=D.vendas||[]).push({id,q,total,data});l.vend+=q;save();open_(l.sku)}
 function anular(n){if(!confirm('Anular esta venda?'))return;const[v]=D.vendas.splice(n,1),l=D.lotes.find(l=>l.id==v.id);l.vend=Math.max(0,l.vend-v.q);save();open_(l.sku)}
 function chegou(n){D.lotes.forEach(l=>{if(l.caminho&&(l.enc_n||'Sem referência')==n)l.caminho=false});save();resumo()}
 function resumo(){tab(4,'Dashboard');if(!D.lotes.length)return $('m').innerHTML='<button onclick="dados()">Importar dados</button>';
@@ -227,7 +229,7 @@ function gravarQuebra(id){const l=D.lotes.find(l=>l.id==id),q=+$('bqt').value,n=
 function quebras(){const Q=(D.vendas||[]).filter(v=>v.motivo).sort((a,b)=>b.data.localeCompare(a.data));let t=0;const x=Q.map(v=>{const l=D.lotes.find(l=>l.id==v.id);if(!l)return'';const c=custo(l)/l.qtd*v.q;t+=c;return`<div class="r" onclick="open_('${l.sku}')"><span>${v.q} × ${esc(D.produtos[l.sku].nome)}<br><small>${v.data.split('-').reverse().join('/')}, ${esc(v.motivo)}</small></span><b>${eur(c)}</b></div>`}).join('');return`<h2>Quebras de stock: ${eur(t)} em custo</h2><div class="box">${x||'<small>Sem quebras.</small>'}</div>`}
 const ORIG={quebra,resumo,detalhe,lotes,editar,carreg,home,open_,order,envio,dados,vender,backend};let atual='',prof=0;
 const chave=(n,a)=>n+(['open_','editar','detalhe','vender','quebra'].includes(n)?a[0]:'');
-const mostraVoltar=()=>{$('vt').hidden=!prof};
+const mostraVoltar=()=>{$('voltar').hidden=!prof};
 for(const n in ORIG)window[n]=(...a)=>{const k=chave(n,a),troca=!atual||k==atual||/^(vender|quebra)/.test(atual);if(!troca)prof++;history[troca?'replaceState':'pushState']({n,a,prof},'');atual=k;mostraVoltar();return ORIG[n](...a)};
 addEventListener('popstate',e=>{const s=e.state;if(!s)return;atual=chave(s.n,s.a);prof=s.prof;mostraVoltar();document.body.classList.toggle('be',s.n=='backend');$('be').textContent=s.n=='backend'?'Voltar à app':'>_ Backend';ORIG[s.n](...s.a)});
 resumo();sincronizar();
